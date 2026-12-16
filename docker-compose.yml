@@ -1,21 +1,39 @@
 services:
   juice-shop:
-    image: bkimminich/juice-shop
+    image: bkimminich/juice-shop:v20.5.0
     container_name: juice-shop
     ports:
       - 127.0.0.1:3000:3000
     networks:
       - lab-net
-    restart: unless-stopped
 
   dvwa:
-    image: vulnerables/web-dvwa
+    image: ghcr.io/digininja/dvwa:5c41a21
     container_name: dvwa
+    environment:
+      - DB_SERVER=db
+    depends_on:
+      - db
     ports: 
-      - 127.0.0.1:8000:80
+      - 127.0.0.1:4280:80
     networks:
       - lab-net
-    restart: unless-stopped
+
+  db:
+    image: mariadb:10
+    container_name: dvwa-db
+    environment:
+      - MYSQL_ROOT_PASSWORD=dvwa
+      - MYSQL_DATABASE=dvwa
+      - MYSQL_USER=dvwa
+      - MYSQL_PASSWORD=p@ssw0rd
+    volumes:
+      - dvwa_db_data:/var/lib/mysql
+    networks:
+      - lab-net
+
+volumes:
+  dvwa_db_data:
 
 networks:
   lab-net:
