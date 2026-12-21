@@ -172,8 +172,8 @@ func TestResponseSize(t *testing.T) {
 		}
 		body := res.Body
 
-		if int64(len(body)) > test.bodySize {
-			t.Errorf("Expected a body <= %v bytes from path '/big', recieved %v bytes.", test.bodySize, len(body))
+		if int64(len(body)) != test.bodySize {
+			t.Errorf("Expected a body of %v bytes from path '/big', recieved %v bytes.", test.bodySize, len(body))
 		}
 		if test.shouldTruncate != res.Truncated {
 			t.Errorf("Expected the field truncated to be '%v', but the truncated field is set to '%v'", test.shouldTruncate, res.Truncated)
@@ -213,7 +213,7 @@ func TestPreCancel(t *testing.T) {
 	}
 }
 
-func TestClietTimeout(t *testing.T) {
+func TestClientTimeout(t *testing.T) {
 	ts := newTestServer(t)
 	client := New(500, 100*time.Millisecond)
 
@@ -225,11 +225,40 @@ func TestClietTimeout(t *testing.T) {
 
 	var netErr net.Error
 
-	if !errors.Is(err, context.DeadlineExceeded) && !errors.As(err, &netErr) {
+	if !errors.As(err, &netErr) || !netErr.Timeout() {
 		t.Errorf("expected timeout error, got %v", err)
 	}
 
 	if elapsed := time.Since(start); elapsed > time.Second {
 		t.Errorf("timed out in %v, want well under 1s", elapsed)
+	}
+}
+
+func closedPortURL(t *testing.T) string {
+	t.Helper()
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("Listen failed: %v", err)
+	}
+
+	addr := ln.Addr().String()
+	_ = ln.Close()
+
+	return "http://" + addr
+}
+
+func TestClosedPort(t *testing.T) {
+	url := closedPortURL(t)
+	client := New(500, 200*time.Millisecond)
+
+	_, err := client.Do(context.Background(), mustReq(t, url))
+	if err == nil {
+		t.Fatal("explected connection error for closed port not nil")
+	}
+
+	var opErr *net.OpError
+	if !errors.As(err, &opErr) || opErr.Op != "dial" {
+		t.Errorf("expected dial *net.OpError, got %T: %v", err, err)
 	}
 }

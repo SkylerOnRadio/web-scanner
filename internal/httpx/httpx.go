@@ -62,8 +62,8 @@ func (c *Client) Do(ctx context.Context, req *http.Request) (*Response, error) {
 		return nil, err
 	}
 
-	trucated := int64(len(body)) > c.maxBodyBytes
-	if trucated {
+	truncated := int64(len(body)) > c.maxBodyBytes
+	if truncated {
 		body = body[:c.maxBodyBytes]
 	}
 
@@ -71,7 +71,7 @@ func (c *Client) Do(ctx context.Context, req *http.Request) (*Response, error) {
 		Status:    res.StatusCode,
 		Header:    res.Header,
 		Body:      body,
-		Truncated: trucated,
+		Truncated: truncated,
 	}
 
 	return resp, nil
