@@ -1,0 +1,200 @@
+package httpx
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"runtime"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+type testServer struct {
+	*httptest.Server
+	finalHits atomic.Int32
+}
+
+func newMux(ts *testServer) *http.ServeMux {
+	mux := http.NewServeMux()
+
+	mux.HandleFunc("/final", func(w http.ResponseWriter, r *http.Request) {
+		ts.finalHits.Add(1)
+		fmt.Fprintf(w, "final")
+	})
+
+	mux.HandleFunc("/redirect", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/final", http.StatusFound)
+	})
+
+	mux.HandleFunc("/big", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write(bytes.Repeat([]byte("a"), 500))
+	})
+
+	mux.HandleFunc("/agent", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, r.UserAgent())
+	})
+
+	mux.HandleFunc("/slow", func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-r.Context().Done():
+		case <-time.After(5 * time.Second):
+		}
+	})
+
+	mux.HandleFunc("/200", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})
+
+	mux.HandleFunc("/404", func(w http.ResponseWriter, r *http.Request) {
+		http.NotFound(w, r)
+	})
+
+	return mux
+}
+
+func newTestServer(t *testing.T) *testServer {
+	t.Helper()
+	ts := &testServer{}
+	mux := newMux(ts)
+
+	ts.Server = httptest.NewServer(mux)
+	t.Cleanup(ts.Close)
+	return ts
+}
+
+func mustReq(t *testing.T, url string) *http.Request {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodGet, url, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return req
+}
+
+func TestDoDoesNotFollowRedirect(t *testing.T) {
+	ts := newTestServer(t)
+	c := New(500, 5*time.Second)
+
+	resp, err := c.Do(context.Background(), mustReq(t, ts.URL+"/redirect"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// check for 302 status code
+	if resp.status != http.StatusFound {
+		t.Errorf("status = %d, want 302", resp.status)
+	}
+	// check that the final url is not /final and is still /redirect
+	if got := resp.header.Get("Location"); got != "/final" {
+		t.Errorf("Location = %q, want /final", got)
+	}
+	// make sure no redirect attempt was made at all
+	if n := ts.finalHits.Load(); n != 0 {
+		t.Errorf("redirect target was requested %d times, want 0", n)
+	}
+}
+
+func TestDoContextDeadline(t *testing.T) {
+	ts := newTestServer(t)
+	c := New(500, 5*time.Second)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+
+	start := time.Now()
+	_, err := c.Do(ctx, mustReq(t, ts.URL+"/slow"))
+
+	// make sure that the err recieved is a Timeout
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("err = %v, want DeadlineExceeded", err)
+	}
+	// make sure that time is less than 1s
+	if elapsed := time.Since(start); elapsed > time.Second {
+		t.Errorf("took %v, want well under 1s", elapsed)
+	}
+}
+
+func TestStatusResponses(t *testing.T) {
+	ts := newTestServer(t)
+
+	cases := []struct {
+		path string
+		want int
+	}{
+		{"/200", 200},
+		{"/404", 404},
+	}
+
+	client := New(500, 100*time.Millisecond)
+
+	for _, test := range cases {
+		res, err := client.Do(context.Background(), mustReq(t, ts.URL+test.path))
+		if err != nil {
+			t.Fatalf("err = %v", err)
+		}
+
+		if res.status != test.want {
+			t.Errorf("For client.Do() fucntion, expected to receive %v from %s, recieved %v.", test.want, test.path, res.status)
+		}
+
+		res, err = client.Get(context.Background(), ts.URL+test.path)
+		if err != nil {
+			t.Fatalf("err = %v", err)
+		}
+
+		if res.status != test.want {
+			t.Errorf("For client.Get() fucntion, expected to receive %v from %s, recieved %v.", test.want, test.path, res.status)
+		}
+	}
+}
+
+func TestResponseSize(t *testing.T) {
+	ts := newTestServer(t)
+	client := New(1000, 100*time.Millisecond)
+
+	res, err := client.Do(context.Background(), mustReq(t, ts.URL+"/big"))
+	if err != nil {
+		t.Fatalf("err = %v", err)
+	}
+	body := res.body
+
+	if len(body) != 500 {
+		t.Errorf("Expected a body of 500 bytes from path '/big', recieved %v bytes.", len(body))
+	}
+}
+
+func TestUserAgent(t *testing.T) {
+	ts := newTestServer(t)
+	client := New(500, 100*time.Millisecond)
+
+	res, err := client.Do(context.Background(), mustReq(t, ts.URL+"/agent"))
+	if err != nil {
+		t.Fatalf("err = %v", err)
+	}
+
+	body := res.body
+	userAgent := string(body)
+	eUserAgent := fmt.Sprintf("webscanner/0.1 (%s; %s)", runtime.GOOS, runtime.GOARCH)
+
+	if userAgent != eUserAgent {
+		t.Errorf("Expected UserAgent: '%s' but recieved '%s'", eUserAgent, userAgent)
+	}
+}
+
+func TestPreCancel(t *testing.T) {
+	ts := newTestServer(t)
+	client := New(500, time.Millisecond*100)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	_, err := client.Do(ctx, mustReq(t, ts.URL+"/200"))
+
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("Expected error context.Cancelled, recieved %v", err)
+	}
+}
