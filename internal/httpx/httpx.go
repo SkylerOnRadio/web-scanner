@@ -27,6 +27,10 @@ func New(maxBodyBytes int64, timeout time.Duration) *Client {
 		timeout = 10 * time.Second
 	}
 
+	if maxBodyBytes <= 0 {
+		maxBodyBytes = 1_000_000
+	}
+
 	client := &http.Client{
 		Timeout: timeout,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
@@ -74,7 +78,7 @@ func (c *Client) Do(ctx context.Context, req *http.Request) (*Response, error) {
 }
 
 func (c *Client) Get(ctx context.Context, url string) (*Response, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	req, err := http.NewRequest(http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
 	}
