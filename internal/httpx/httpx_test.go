@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"runtime"
@@ -31,7 +32,7 @@ func newMux(ts *testServer) *http.ServeMux {
 	})
 
 	mux.HandleFunc("/big", func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write(bytes.Repeat([]byte("a"), 500))
+		_, _ = w.Write(bytes.Repeat([]byte("a"), 2000))
 	})
 
 	mux.HandleFunc("/agent", func(w http.ResponseWriter, r *http.Request) {
@@ -154,16 +155,29 @@ func TestStatusResponses(t *testing.T) {
 
 func TestResponseSize(t *testing.T) {
 	ts := newTestServer(t)
-	client := New(1000, 100*time.Millisecond)
-
-	res, err := client.Do(context.Background(), mustReq(t, ts.URL+"/big"))
-	if err != nil {
-		t.Fatalf("err = %v", err)
+	cases := []struct {
+		bodySize       int64
+		shouldTruncate bool
+	}{
+		{1000, true},
+		{2000, false},
 	}
-	body := res.Body
 
-	if len(body) != 500 {
-		t.Errorf("Expected a body of 500 bytes from path '/big', recieved %v bytes.", len(body))
+	for _, test := range cases {
+		client := New(test.bodySize, 100*time.Millisecond)
+
+		res, err := client.Do(context.Background(), mustReq(t, ts.URL+"/big"))
+		if err != nil {
+			t.Fatalf("err = %v", err)
+		}
+		body := res.Body
+
+		if int64(len(body)) > test.bodySize {
+			t.Errorf("Expected a body <= %v bytes from path '/big', recieved %v bytes.", test.bodySize, len(body))
+		}
+		if test.shouldTruncate != res.Truncated {
+			t.Errorf("Expected the field truncated to be '%v', but the truncated field is set to '%v'", test.shouldTruncate, res.Truncated)
+		}
 	}
 }
 
@@ -196,5 +210,26 @@ func TestPreCancel(t *testing.T) {
 
 	if !errors.Is(err, context.Canceled) {
 		t.Errorf("Expected error context.Cancelled, recieved %v", err)
+	}
+}
+
+func TestClietTimeout(t *testing.T) {
+	ts := newTestServer(t)
+	client := New(500, 100*time.Millisecond)
+
+	start := time.Now()
+	_, err := client.Do(context.Background(), mustReq(t, ts.URL+"/slow"))
+	if err == nil {
+		t.Error("Expected a timeout error got none")
+	}
+
+	var netErr net.Error
+
+	if !errors.Is(err, context.DeadlineExceeded) && !errors.As(err, &netErr) {
+		t.Errorf("expected timeout error, got %v", err)
+	}
+
+	if elapsed := time.Since(start); elapsed > time.Second {
+		t.Errorf("timed out in %v, want well under 1s", elapsed)
 	}
 }
