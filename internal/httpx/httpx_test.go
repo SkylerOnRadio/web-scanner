@@ -85,11 +85,11 @@ func TestDoDoesNotFollowRedirect(t *testing.T) {
 	}
 
 	// check for 302 status code
-	if resp.status != http.StatusFound {
-		t.Errorf("status = %d, want 302", resp.status)
+	if resp.Status != http.StatusFound {
+		t.Errorf("status = %d, want 302", resp.Status)
 	}
 	// check that the final url is not /final and is still /redirect
-	if got := resp.header.Get("Location"); got != "/final" {
+	if got := resp.Header.Get("Location"); got != "/final" {
 		t.Errorf("Location = %q, want /final", got)
 	}
 	// make sure no redirect attempt was made at all
@@ -137,8 +137,8 @@ func TestStatusResponses(t *testing.T) {
 			t.Fatalf("err = %v", err)
 		}
 
-		if res.status != test.want {
-			t.Errorf("For client.Do() fucntion, expected to receive %v from %s, recieved %v.", test.want, test.path, res.status)
+		if res.Status != test.want {
+			t.Errorf("For client.Do() fucntion, expected to receive %v from %s, recieved %v.", test.want, test.path, res.Status)
 		}
 
 		res, err = client.Get(context.Background(), ts.URL+test.path)
@@ -146,8 +146,8 @@ func TestStatusResponses(t *testing.T) {
 			t.Fatalf("err = %v", err)
 		}
 
-		if res.status != test.want {
-			t.Errorf("For client.Get() fucntion, expected to receive %v from %s, recieved %v.", test.want, test.path, res.status)
+		if res.Status != test.want {
+			t.Errorf("For client.Get() fucntion, expected to receive %v from %s, recieved %v.", test.want, test.path, res.Status)
 		}
 	}
 }
@@ -160,7 +160,7 @@ func TestResponseSize(t *testing.T) {
 	if err != nil {
 		t.Fatalf("err = %v", err)
 	}
-	body := res.body
+	body := res.Body
 
 	if len(body) != 500 {
 		t.Errorf("Expected a body of 500 bytes from path '/big', recieved %v bytes.", len(body))
@@ -176,7 +176,7 @@ func TestUserAgent(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 
-	body := res.body
+	body := res.Body
 	userAgent := string(body)
 	eUserAgent := fmt.Sprintf("webscanner/0.1 (%s; %s)", runtime.GOOS, runtime.GOARCH)
 

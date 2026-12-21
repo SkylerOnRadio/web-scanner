@@ -10,9 +10,10 @@ import (
 )
 
 type Response struct {
-	status int
-	header http.Header
-	body   []byte
+	Status    int
+	Header    http.Header
+	Body      []byte
+	Truncated bool
 }
 
 type Client struct {
@@ -52,15 +53,21 @@ func (c *Client) Do(ctx context.Context, req *http.Request) (*Response, error) {
 	}
 	defer res.Body.Close()
 
-	body, err := io.ReadAll(io.LimitReader(res.Body, c.maxBodyBytes))
+	body, err := io.ReadAll(io.LimitReader(res.Body, c.maxBodyBytes+1))
 	if err != nil {
 		return nil, err
 	}
 
+	trucated := int64(len(body)) > c.maxBodyBytes
+	if trucated {
+		body = body[:c.maxBodyBytes]
+	}
+
 	resp := &Response{
-		status: res.StatusCode,
-		header: res.Header,
-		body:   body,
+		Status:    res.StatusCode,
+		Header:    res.Header,
+		Body:      body,
+		Truncated: trucated,
 	}
 
 	return resp, nil
