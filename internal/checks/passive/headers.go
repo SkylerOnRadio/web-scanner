@@ -21,7 +21,7 @@ var headerRules = []struct {
 	{
 		title:       "X-Frame-Options",
 		severity:    models.Low,
-		description: "Others can embed thier website in thier sites and perform clickjacking.",
+		description: "Others can embed their website in their sites and perform clickjacking.",
 		remediation: "Add X-Frame-Options: DENY or X-Frame-Options: SAMEORIGIN to the response headers.",
 	},
 	{
@@ -34,13 +34,13 @@ var headerRules = []struct {
 		title:       "Strict-Transport-Security",
 		severity:    models.Low,
 		description: "The website may be accessed over HTTP",
-		remediation: "Add Strict-Transprot-Security to the response headers.",
+		remediation: "Add Strict-Transport-Security to the response headers.",
 	},
 	{
 		title:       "Content-Security-Policy",
-		severity:    models.Low,
-		description: "XSS attacks may occur with this header missing.",
-		remediation: "Add \"Content-Security-Policy: default-src: 'self'; img-src 'self' example.com\" to the response headers.",
+		severity:    models.Medium,
+		description: "XSS attacks are easier to exploit with this header missing.",
+		remediation: "Add \"Content-Security-Policy: default-src 'self'; img-src 'self' example.com\" to the response headers.",
 	},
 	{
 		title:       "Referrer-Policy",
@@ -69,7 +69,6 @@ func (hc *HeaderChecker) Run(ctx context.Context, c *httpx.Client, t models.Targ
 		if rule.title == "Strict-Transport-Security" {
 			res, err := url.Parse(t.URL)
 			if err != nil {
-				fmt.Println("Url could not be parsed. Skipping Strict-Transport-Security header check")
 				continue
 			}
 
@@ -77,11 +76,7 @@ func (hc *HeaderChecker) Run(ctx context.Context, c *httpx.Client, t models.Targ
 			switch scheme {
 			case "https":
 				break
-			case "http":
-				fmt.Println("The website is served in HTTP, Strict-Transport-Security header is ignored by browsers. Skipping the check")
-				continue
 			default:
-				fmt.Printf("Unknown website scheme %v detected, skipping Strict-Transport-Security header check.\n", scheme)
 				continue
 			}
 		}
@@ -107,7 +102,7 @@ func (hc *HeaderChecker) Run(ctx context.Context, c *httpx.Client, t models.Targ
 			findings = append(findings, models.Finding{
 				CheckID:     hc.ID(),
 				Title:       fmt.Sprintf("Missing %s header.", rule.title),
-				Severity:    models.Low,
+				Severity:    rule.severity,
 				URL:         t.URL,
 				Evidence:    fmt.Sprintf("Could not find header '%s' in the response header.", rule.title),
 				Description: rule.description,
