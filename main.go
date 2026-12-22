@@ -26,7 +26,7 @@ func main() {
 		return
 	}
 
-	fmt.Printf("Found %v possible vulnerabilities.\n", len(findings))
+	fmt.Printf("\nFound %v possible vulnerabilities.\n", len(findings))
 	for i, finding := range findings {
 		fmt.Printf("%v\n", i+1)
 		fmt.Printf("ID: %v\n", finding.CheckID)
