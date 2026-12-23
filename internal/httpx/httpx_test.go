@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"runtime"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -269,8 +270,7 @@ func TestClosedPort(t *testing.T) {
 		t.Fatal("explected connection error for closed port not nil")
 	}
 
-	var opErr *net.OpError
-	if !errors.As(err, &opErr) || opErr.Op != "dial" {
-		t.Errorf("expected dial *net.OpError, got %T: %v", err, err)
+	if !errors.Is(err, syscall.ECONNREFUSED) {
+		t.Errorf("Expected connection refused, go %v", err)
 	}
 }
