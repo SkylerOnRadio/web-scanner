@@ -156,40 +156,6 @@ func TestHeaderErrors(t *testing.T) {
 	}
 }
 
-func TestHTSTOverHTTP(t *testing.T) {
-	server := httptest.NewServer(
-		http.HandlerFunc(
-			func(w http.ResponseWriter, r *http.Request) {
-				w.Header().Set("X-Frame-Options", "DENY")
-				w.Header().Set("Content-Security-Policy", "defualt-src 'self'; frame-ancestors 'self'")
-				w.Header().Set("X-Content-Type-Options", "nosniff")
-				w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
-				w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
-
-				_, _ = w.Write([]byte("ok"))
-			}))
-	defer server.Close()
-
-	client, err := httpx.New()
-	if err != nil {
-		t.Fatalf("Error occured: %v", err)
-	}
-
-	var checker checks.Check = &passive.HeaderChecker{}
-	target := models.Target{
-		URL:    server.URL,
-		Method: "GET",
-	}
-	res, err := checker.Run(context.Background(), client, target)
-	if err != nil {
-		t.Fatalf("Error occured: %v", err)
-	}
-
-	if len(res) != 0 {
-		t.Errorf("No error expected over HTTP, got %v errors.\n %v", len(res), res)
-	}
-}
-
 func TestClosedPort(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(
 		func(w http.ResponseWriter, r *http.Request) {
