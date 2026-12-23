@@ -82,17 +82,17 @@ func (hc *HeaderChecker) Run(ctx context.Context, c *httpx.Client, t models.Targ
 		}
 
 		if rule.title == "X-Frame-Options" {
-			res := headers.Get("Content-Security-Policy")
-
-			if res != "" {
-				for rawDir := range strings.SplitSeq(res, ";") {
+			for _, policy := range headers.Values("Content-Security-Policy") {
+				for rawDir := range strings.SplitSeq(policy, ";") {
 					fields := strings.Fields(strings.TrimSpace(rawDir))
 					if len(fields) == 0 {
 						continue
 					}
-					name := strings.ToLower(fields[0])
-					if name == "frame-ancestors" {
-						canBeSkipped = true
+					if strings.ToLower(fields[0]) == "frame-ancestors" {
+						val := strings.Join(fields[1:], "")
+						if val != "*" {
+							canBeSkipped = true
+						}
 					}
 				}
 			}

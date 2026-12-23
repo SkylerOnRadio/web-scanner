@@ -60,17 +60,15 @@ func TestHeaderErrors(t *testing.T) {
 			wantedErrors: []string{},
 		},
 		{
-			name: "X-Frame-Options has *",
+			name: "frame-ancestors has *",
 			headers: []string{
 				"Content-Security-Policy",
-				"X-Frame-Options",
 				"X-Content-Type-Options",
 				"Referrer-Policy",
 				"Strict-Transport-Security",
 			},
 			headerVals: []string{
-				"default-src 'self'",
-				"*",
+				"default-src 'self' frame-ancestors '*'",
 				"nosniff",
 				"strict-origin-when-cross-origin",
 				"max-age=31536000; includeSubDomains",
