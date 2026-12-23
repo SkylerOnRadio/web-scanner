@@ -64,6 +64,7 @@ func (hc *HeaderChecker) Run(ctx context.Context, c *httpx.Client, t models.Targ
 	findings := []models.Finding{}
 
 	for _, rule := range headerRules {
+		canBeSkipped := false
 		val := headers.Get(rule.title)
 
 		if rule.title == "Strict-Transport-Security" {
@@ -75,7 +76,7 @@ func (hc *HeaderChecker) Run(ctx context.Context, c *httpx.Client, t models.Targ
 			scheme := strings.ToLower(res.Scheme)
 			switch scheme {
 			case "https":
-				break
+				canBeSkipped = true
 			default:
 				continue
 			}
@@ -85,20 +86,20 @@ func (hc *HeaderChecker) Run(ctx context.Context, c *httpx.Client, t models.Targ
 			res := headers.Get("Content-Security-Policy")
 
 			if res != "" {
-				for _, rawDir := range strings.Split(res, ";") {
+				for rawDir := range strings.SplitSeq(res, ";") {
 					fields := strings.Fields(strings.TrimSpace(rawDir))
 					if len(fields) == 0 {
 						continue
 					}
 					name := strings.ToLower(fields[0])
 					if name == "frame-ancestors" {
-						val = strings.ToLower(fields[0])
+						canBeSkipped = true
 					}
 				}
 			}
 		}
 
-		if val == "" {
+		if val == "" && !canBeSkipped {
 			findings = append(findings, models.Finding{
 				CheckID:     hc.ID(),
 				Title:       fmt.Sprintf("Missing %s header.", rule.title),
