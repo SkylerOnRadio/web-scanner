@@ -76,9 +76,8 @@ func (hc *HeaderChecker) Run(ctx context.Context, c *httpx.Client, t models.Targ
 			scheme := strings.ToLower(res.Scheme)
 			switch scheme {
 			case "https":
-				canBeSkipped = true
 			default:
-				continue
+				canBeSkipped = true
 			}
 		}
 
