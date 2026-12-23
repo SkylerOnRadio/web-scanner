@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/SkylerOnRadio/web-scanner/internal/checks"
 	"github.com/SkylerOnRadio/web-scanner/internal/checks/passive"
@@ -18,7 +17,7 @@ func main() {
 	}
 
 	var check checks.Check = &passive.HeaderChecker{}
-	client := httpx.New(1_000_000, 5*time.Second)
+	client := httpx.New()
 
 	findings, err := check.Run(context.Background(), client, target)
 	if err != nil {

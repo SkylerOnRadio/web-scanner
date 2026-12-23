@@ -78,7 +78,7 @@ func mustReq(t *testing.T, url string) *http.Request {
 
 func TestDoDoesNotFollowRedirect(t *testing.T) {
 	ts := newTestServer(t)
-	c := New(500, 5*time.Second)
+	c := New(withMaxBodyBytes(500), withTimeout(5*time.Second))
 
 	resp, err := c.Do(context.Background(), mustReq(t, ts.URL+"/redirect"))
 	if err != nil {
@@ -101,7 +101,7 @@ func TestDoDoesNotFollowRedirect(t *testing.T) {
 
 func TestDoContextDeadline(t *testing.T) {
 	ts := newTestServer(t)
-	c := New(500, 5*time.Second)
+	c := New(withMaxBodyBytes(500), withTimeout(5*time.Second))
 
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
@@ -130,7 +130,7 @@ func TestStatusResponses(t *testing.T) {
 		{"/404", 404},
 	}
 
-	client := New(500, 100*time.Millisecond)
+	client := New(withMaxBodyBytes(500), withTimeout(100*time.Millisecond))
 
 	for _, test := range cases {
 		res, err := client.Do(context.Background(), mustReq(t, ts.URL+test.path))
@@ -164,7 +164,7 @@ func TestResponseSize(t *testing.T) {
 	}
 
 	for _, test := range cases {
-		client := New(test.bodySize, 100*time.Millisecond)
+		client := New(withMaxBodyBytes(test.bodySize), withTimeout(100*time.Millisecond))
 
 		res, err := client.Do(context.Background(), mustReq(t, ts.URL+"/big"))
 		if err != nil {
@@ -183,7 +183,7 @@ func TestResponseSize(t *testing.T) {
 
 func TestUserAgent(t *testing.T) {
 	ts := newTestServer(t)
-	client := New(500, 100*time.Millisecond)
+	client := New(withMaxBodyBytes(500), withTimeout(100*time.Millisecond))
 
 	res, err := client.Do(context.Background(), mustReq(t, ts.URL+"/agent"))
 	if err != nil {
@@ -201,7 +201,7 @@ func TestUserAgent(t *testing.T) {
 
 func TestPreCancel(t *testing.T) {
 	ts := newTestServer(t)
-	client := New(500, time.Millisecond*100)
+	client := New(withMaxBodyBytes(500), withTimeout(100*time.Millisecond))
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -215,7 +215,7 @@ func TestPreCancel(t *testing.T) {
 
 func TestClientTimeout(t *testing.T) {
 	ts := newTestServer(t)
-	client := New(500, 100*time.Millisecond)
+	client := New(withMaxBodyBytes(500), withTimeout(100*time.Millisecond))
 
 	start := time.Now()
 	_, err := client.Do(context.Background(), mustReq(t, ts.URL+"/slow"))
@@ -250,7 +250,7 @@ func closedPortURL(t *testing.T) string {
 
 func TestClosedPort(t *testing.T) {
 	url := closedPortURL(t)
-	client := New(500, 200*time.Millisecond)
+	client := New(withMaxBodyBytes(500), withTimeout(200*time.Millisecond))
 
 	_, err := client.Do(context.Background(), mustReq(t, url))
 	if err == nil {

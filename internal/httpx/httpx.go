@@ -20,29 +20,42 @@ type Client struct {
 	client       *http.Client
 	userAgent    string
 	maxBodyBytes int64
+	timeout      time.Duration
 }
 
-func New(maxBodyBytes int64, timeout time.Duration) *Client {
-	if timeout <= 0 {
-		timeout = 10 * time.Second
+type Options func(*Client)
+
+func withMaxBodyBytes(size int64) func(*Client) {
+	return func(c *Client) {
+		c.maxBodyBytes = size
+	}
+}
+
+func withTimeout(timeout time.Duration) func(*Client) {
+	return func(c *Client) {
+		c.timeout = timeout
+	}
+}
+
+func New(opts ...Options) *Client {
+	client := &Client{
+		maxBodyBytes: 1_000_000,
+		userAgent:    fmt.Sprintf("webscanner/0.1 (%s; %s)", runtime.GOOS, runtime.GOARCH),
+		timeout:      5 * time.Second,
 	}
 
-	if maxBodyBytes <= 0 {
-		maxBodyBytes = 1_000_000
+	for _, opt := range opts {
+		opt(client)
 	}
 
-	client := &http.Client{
-		Timeout: timeout,
+	client.client = &http.Client{
+		Timeout: client.timeout,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			return http.ErrUseLastResponse
 		},
 	}
 
-	return &Client{
-		client:       client,
-		maxBodyBytes: maxBodyBytes,
-		userAgent:    fmt.Sprintf("webscanner/0.1 (%s; %s)", runtime.GOOS, runtime.GOARCH),
-	}
+	return client
 }
 
 func (c *Client) Do(ctx context.Context, req *http.Request) (*Response, error) {

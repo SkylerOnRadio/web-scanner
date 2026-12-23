@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 
 	"github.com/SkylerOnRadio/web-scanner/internal/checks"
 	"github.com/SkylerOnRadio/web-scanner/internal/checks/passive"
@@ -29,7 +28,7 @@ func TestAllPresent(t *testing.T) {
 			}))
 	defer server.Close()
 
-	client := httpx.New(0, 5*time.Second)
+	client := httpx.New()
 	var checker checks.Check = &passive.HeaderChecker{}
 	target := models.Target{
 		URL:    server.URL,
@@ -53,7 +52,7 @@ func TestAllMissing(t *testing.T) {
 			}))
 	defer server.Close()
 
-	client := httpx.New(0, 5*time.Second)
+	client := httpx.New()
 	var checker checks.Check = &passive.HeaderChecker{}
 	target := models.Target{
 		URL:    server.URL,
@@ -84,7 +83,7 @@ func TestFrameAncestors(t *testing.T) {
 			}))
 	defer server.Close()
 
-	client := httpx.New(0, 5*time.Second)
+	client := httpx.New()
 	var checker checks.Check = &passive.HeaderChecker{}
 	target := models.Target{
 		URL:    server.URL,
