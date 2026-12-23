@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/SkylerOnRadio/web-scanner/internal/httpx"
@@ -45,7 +46,7 @@ var headerRules = []struct {
 	{
 		title:       "Referrer-Policy",
 		severity:    models.Low,
-		description: "Reffered websites have access to the whole URL of the page referring the website, this may lead to sensitve parameters being given away.",
+		description: "Referred websites have access to the whole URL of the page referring the website, this may lead to sensitive parameters being given away.",
 		remediation: "Add Referrer-Policy header to the response headers.",
 	},
 }
@@ -68,12 +69,12 @@ func (hc *HeaderChecker) Run(ctx context.Context, c *httpx.Client, t models.Targ
 		val := headers.Get(rule.title)
 
 		if rule.title == "Strict-Transport-Security" {
-			res, err := url.Parse(t.URL)
+			u, err := url.Parse(t.URL)
 			if err != nil {
 				continue
 			}
 
-			scheme := strings.ToLower(res.Scheme)
+			scheme := strings.ToLower(u.Scheme)
 			switch scheme {
 			case "https":
 			default:
@@ -89,8 +90,7 @@ func (hc *HeaderChecker) Run(ctx context.Context, c *httpx.Client, t models.Targ
 						continue
 					}
 					if strings.ToLower(fields[0]) == "frame-ancestors" {
-						val := strings.Join(fields[1:], "")
-						if val != "*" {
+						if len(fields) > 1 && !slices.Contains(fields[1:], "*") {
 							canBeSkipped = true
 						}
 					}
