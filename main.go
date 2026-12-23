@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"log"
 
 	"github.com/SkylerOnRadio/web-scanner/internal/checks"
 	"github.com/SkylerOnRadio/web-scanner/internal/checks/passive"
@@ -17,12 +18,14 @@ func main() {
 	}
 
 	var check checks.Check = &passive.HeaderChecker{}
-	client := httpx.New()
+	client, err := httpx.New()
+	if err != nil {
+		log.Fatalf("error occured: %v\n", err)
+	}
 
 	findings, err := check.Run(context.Background(), client, target)
 	if err != nil {
-		fmt.Printf("An error occured: %v\n", err)
-		return
+		log.Fatalf("An error occured: %v\n", err)
 	}
 
 	fmt.Printf("\nFound %v possible vulnerabilities.\n", len(findings))

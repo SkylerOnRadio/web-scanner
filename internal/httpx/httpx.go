@@ -2,6 +2,8 @@ package httpx
 
 import (
 	"context"
+	"crypto/tls"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -23,29 +25,55 @@ type Client struct {
 	timeout      time.Duration
 }
 
-type Options func(*Client)
+type Options func(*Client) error
 
-func withMaxBodyBytes(size int64) func(*Client) {
-	return func(c *Client) {
+func WithMaxBodyBytes(size int64) func(*Client) error {
+	return func(c *Client) error {
+		if size < 0 {
+			return errors.New("Max Body Size cannot be less than 0")
+		}
 		c.maxBodyBytes = size
+		return nil
 	}
 }
 
-func withTimeout(timeout time.Duration) func(*Client) {
-	return func(c *Client) {
+func WithTimeout(timeout time.Duration) func(*Client) error {
+	return func(c *Client) error {
+		if timeout < 0 {
+			return errors.New("Timeout cannot be less than 0")
+		}
 		c.timeout = timeout
+		return nil
 	}
 }
 
-func New(opts ...Options) *Client {
+func WithTLSConfig(cfg *tls.Config) func(*Client) error {
+	return func(c *Client) error {
+		if cfg == nil {
+			return errors.New("TLS config cannot be nil")
+		}
+
+		var tr *http.Transport
+		base, ok := c.client.Transport.(*http.Transport)
+		if ok && base != nil {
+			tr = base.Clone()
+		} else if def, ok := http.DefaultTransport.(*http.Transport); ok && def != nil {
+			tr = def.Clone()
+		} else {
+			tr = &http.Transport{}
+		}
+
+		tr.TLSClientConfig = cfg
+		c.client.Transport = tr
+		return nil
+	}
+}
+
+func New(opts ...Options) (*Client, error) {
 	client := &Client{
 		maxBodyBytes: 1_000_000,
 		userAgent:    fmt.Sprintf("webscanner/0.1 (%s; %s)", runtime.GOOS, runtime.GOARCH),
 		timeout:      5 * time.Second,
-	}
-
-	for _, opt := range opts {
-		opt(client)
 	}
 
 	client.client = &http.Client{
@@ -55,7 +83,15 @@ func New(opts ...Options) *Client {
 		},
 	}
 
-	return client
+	for _, opt := range opts {
+		err := opt(client)
+		if err != nil {
+			return nil, fmt.Errorf("option failed %w", err)
+		}
+	}
+	client.client.Timeout = client.timeout
+
+	return client, nil
 }
 
 func (c *Client) Do(ctx context.Context, req *http.Request) (*Response, error) {

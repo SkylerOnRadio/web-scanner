@@ -78,7 +78,10 @@ func mustReq(t *testing.T, url string) *http.Request {
 
 func TestDoDoesNotFollowRedirect(t *testing.T) {
 	ts := newTestServer(t)
-	c := New(withMaxBodyBytes(500), withTimeout(5*time.Second))
+	c, err := New(WithMaxBodyBytes(500), WithTimeout(5*time.Second))
+	if err != nil {
+		t.Fatalf("Error occured: %v", err)
+	}
 
 	resp, err := c.Do(context.Background(), mustReq(t, ts.URL+"/redirect"))
 	if err != nil {
@@ -101,13 +104,16 @@ func TestDoDoesNotFollowRedirect(t *testing.T) {
 
 func TestDoContextDeadline(t *testing.T) {
 	ts := newTestServer(t)
-	c := New(withMaxBodyBytes(500), withTimeout(5*time.Second))
+	c, err := New(WithMaxBodyBytes(500), WithTimeout(5*time.Second))
+	if err != nil {
+		t.Fatalf("Error occured: %v", err)
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
 
 	start := time.Now()
-	_, err := c.Do(ctx, mustReq(t, ts.URL+"/slow"))
+	_, err = c.Do(ctx, mustReq(t, ts.URL+"/slow"))
 
 	// make sure that the err recieved is a Timeout
 	if !errors.Is(err, context.DeadlineExceeded) {
@@ -130,7 +136,10 @@ func TestStatusResponses(t *testing.T) {
 		{"/404", 404},
 	}
 
-	client := New(withMaxBodyBytes(500), withTimeout(100*time.Millisecond))
+	client, err := New(WithMaxBodyBytes(500), WithTimeout(100*time.Millisecond))
+	if err != nil {
+		t.Fatalf("Error occured: %v", err)
+	}
 
 	for _, test := range cases {
 		res, err := client.Do(context.Background(), mustReq(t, ts.URL+test.path))
@@ -164,7 +173,7 @@ func TestResponseSize(t *testing.T) {
 	}
 
 	for _, test := range cases {
-		client := New(withMaxBodyBytes(test.bodySize), withTimeout(100*time.Millisecond))
+		client, err := New(WithMaxBodyBytes(test.bodySize), WithTimeout(100*time.Millisecond))
 
 		res, err := client.Do(context.Background(), mustReq(t, ts.URL+"/big"))
 		if err != nil {
@@ -183,7 +192,7 @@ func TestResponseSize(t *testing.T) {
 
 func TestUserAgent(t *testing.T) {
 	ts := newTestServer(t)
-	client := New(withMaxBodyBytes(500), withTimeout(100*time.Millisecond))
+	client, err := New(WithMaxBodyBytes(500), WithTimeout(100*time.Millisecond))
 
 	res, err := client.Do(context.Background(), mustReq(t, ts.URL+"/agent"))
 	if err != nil {
@@ -201,12 +210,12 @@ func TestUserAgent(t *testing.T) {
 
 func TestPreCancel(t *testing.T) {
 	ts := newTestServer(t)
-	client := New(withMaxBodyBytes(500), withTimeout(100*time.Millisecond))
+	client, err := New(WithMaxBodyBytes(500), WithTimeout(100*time.Millisecond))
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	_, err := client.Do(ctx, mustReq(t, ts.URL+"/200"))
+	_, err = client.Do(ctx, mustReq(t, ts.URL+"/200"))
 
 	if !errors.Is(err, context.Canceled) {
 		t.Errorf("Expected error context.Cancelled, recieved %v", err)
@@ -215,10 +224,10 @@ func TestPreCancel(t *testing.T) {
 
 func TestClientTimeout(t *testing.T) {
 	ts := newTestServer(t)
-	client := New(withMaxBodyBytes(500), withTimeout(100*time.Millisecond))
+	client, err := New(WithMaxBodyBytes(500), WithTimeout(100*time.Millisecond))
 
 	start := time.Now()
-	_, err := client.Do(context.Background(), mustReq(t, ts.URL+"/slow"))
+	_, err = client.Do(context.Background(), mustReq(t, ts.URL+"/slow"))
 	if err == nil {
 		t.Error("Expected a timeout error got none")
 	}
@@ -250,9 +259,12 @@ func closedPortURL(t *testing.T) string {
 
 func TestClosedPort(t *testing.T) {
 	url := closedPortURL(t)
-	client := New(withMaxBodyBytes(500), withTimeout(200*time.Millisecond))
+	client, err := New(WithMaxBodyBytes(500), WithTimeout(200*time.Millisecond))
+	if err != nil {
+		t.Fatalf("Error occured: %v", err)
+	}
 
-	_, err := client.Do(context.Background(), mustReq(t, url))
+	_, err = client.Do(context.Background(), mustReq(t, url))
 	if err == nil {
 		t.Fatal("explected connection error for closed port not nil")
 	}
