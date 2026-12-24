@@ -3,29 +3,39 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
+	"os"
 
 	"github.com/SkylerOnRadio/web-scanner/internal/checks"
 	"github.com/SkylerOnRadio/web-scanner/internal/checks/passive"
+	"github.com/SkylerOnRadio/web-scanner/internal/config"
 	"github.com/SkylerOnRadio/web-scanner/internal/httpx"
 	"github.com/SkylerOnRadio/web-scanner/internal/models"
 )
 
 func main() {
+	err := config.InitFlags()
+	if err != nil {
+		fmt.Fprint(os.Stderr, "error: ", err)
+		os.Exit(1)
+	}
+
 	target := models.Target{
-		URL:    "http://127.0.0.1:4280/",
+		URL:    *config.UrlFlag,
 		Method: "GET",
 	}
 
 	var check checks.Check = &passive.HeaderChecker{}
 	client, err := httpx.New()
 	if err != nil {
-		log.Fatalf("error occured: %v\n", err)
+		fmt.Fprint(os.Stderr, "error: ", err)
+		os.Exit(1)
+
 	}
 
 	findings, err := check.Run(context.Background(), client, target)
 	if err != nil {
-		log.Fatalf("An error occured: %v\n", err)
+		fmt.Fprint(os.Stderr, "error: ", err)
+		os.Exit(1)
 	}
 
 	fmt.Printf("\nFound %v possible vulnerabilities.\n", len(findings))
